@@ -98,22 +98,25 @@ export function createMemory(params: {
     now
   );
 
-  return getMemory(id)!;
+  return deserializeMemory(fetchMemoryRow(id)!);
 }
 
 export function getMemory(id: string): Memory | null {
   const db = getDatabase();
-  const row = db.prepare("SELECT * FROM memories WHERE id = ?").get(id) as
-    | Record<string, unknown>
-    | undefined;
+  const row = fetchMemoryRow(id);
   if (!row) return null;
 
-  // Update access tracking
+  const now = new Date().toISOString();
+  // Update access tracking and return the post-update state
   db.prepare(
     `UPDATE memories SET accessed_at = ?, access_count = access_count + 1 WHERE id = ?`
-  ).run(new Date().toISOString(), id);
+  ).run(now, id);
 
-  return deserializeMemory(row);
+  return deserializeMemory({
+    ...row,
+    accessed_at: now,
+    access_count: (row.access_count as number) + 1,
+  });
 }
 
 export function listMemories(params: {
@@ -160,8 +163,9 @@ export function updateMemory(
   }
 ): Memory | null {
   const db = getDatabase();
-  const existing = getMemory(id);
-  if (!existing) return null;
+  const existingRow = fetchMemoryRow(id);
+  if (!existingRow) return null;
+  const existing = deserializeMemory(existingRow);
 
   const category = updates.category ?? existing.category;
   const title = updates.title ?? existing.title;
@@ -185,7 +189,7 @@ export function updateMemory(
     id
   );
 
-  return getMemory(id);
+  return deserializeMemory(fetchMemoryRow(id)!);
 }
 
 export function deleteMemory(id: string): boolean {
@@ -273,14 +277,19 @@ export function searchMemories(params: {
   const limit = params.limit || 20;
   results = results.slice(0, limit);
 
-  // Update access tracking for returned memories
+  // Update access tracking for returned memories atomically
   const updateStmt = db.prepare(
     `UPDATE memories SET accessed_at = ?, access_count = access_count + 1 WHERE id = ?`
   );
   const now = new Date().toISOString();
-  for (const result of results) {
-    updateStmt.run(now, result.memory.id);
-  }
+  const applyAccessUpdates = db.transaction((items: SearchResult[]) => {
+    for (const result of items) {
+      updateStmt.run(now, result.memory.id);
+      result.memory.accessed_at = now;
+      result.memory.access_count += 1;
+    }
+  });
+  applyAccessUpdates(results);
 
   return results;
 }
@@ -302,6 +311,13 @@ export function getStats(): { memory_count: number; project_count: number } {
 }
 
 // ── Helpers ──
+
+function fetchMemoryRow(id: string): Record<string, unknown> | undefined {
+  const db = getDatabase();
+  return db.prepare("SELECT * FROM memories WHERE id = ?").get(id) as
+    | Record<string, unknown>
+    | undefined;
+}
 
 function deserializeMemory(row: Record<string, unknown>): Memory {
   return {
