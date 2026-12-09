@@ -137,7 +137,7 @@ POST /memories
 }
 
 # Listar memorias (con filtros opcionales)
-GET /memories?project_id=uuid&category=bug&limit=20
+GET /memories?project_id=uuid&category=bug&limit=20&offset=0
 
 # Obtener una memoria (tambien rastrea acceso)
 GET /memories/:id
@@ -174,6 +174,8 @@ GET /context/:project_id
 GET /context/:project_id
 Accept: application/json
 ```
+
+Los límites de listado y contexto aceptan enteros entre 1 y 100. El desplazamiento del listado debe ser un entero seguro no negativo. Los parámetros admitidos inválidos o repetidos devuelven HTTP 400.
 
 ## Categorias de Memoria
 
