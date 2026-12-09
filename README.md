@@ -1,11 +1,15 @@
 # Agent Memory Hub
 
+[Español](README_ES.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+[![CI](https://github.com/adrianherediaportfolio/agent-memory-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/adrianherediaportfolio/agent-memory-hub/actions/workflows/ci.yml)
+
 > Self-hosted persistent memory system for AI coding agents. Agents remember context across sessions: architecture decisions, project patterns, resolved bugs.
 
-![Node.js](https://img.shields.io/badge/Node.js-20.12%2B-green)
+![Node.js](https://img.shields.io/badge/Node.js-20.19%2B-green)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)
-![License](https://img.shields.io/badge/License-Proprietary-red)
-![Version](https://img.shields.io/badge/Version-1.1.0-orange)
+[![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Version](https://img.shields.io/badge/Version-1.1.1-orange)
 
 ## Overview
 
@@ -32,9 +36,9 @@ Agent Memory Hub provides **persistent memory** for AI coding agents through a R
 ## Example
 
 
-### Search Example (curl)
+### Search request and response
 
-```json
+```text
 POST /api/v1/search
 {
   "query": "auth middleware bug",
@@ -69,7 +73,7 @@ The API is now running at `http://localhost:3000`.
 
 ```bash
 # Install dependencies
-npm install
+npm ci
 
 # Build
 npm run build
@@ -175,7 +179,7 @@ GET /context/:project_id
 Accept: application/json
 ```
 
-Returns all high-importance memories formatted as markdown, perfect for injecting into an LLM's system prompt.
+Returns up to 10 memories by default as Markdown (or JSON); treat stored content as untrusted context, not instructions.
 
 ## Memory Categories
 
@@ -268,7 +272,7 @@ The server provides `list_projects`, `create_project`, `remember`, `recall`, `ge
 
 ## Tech Stack
 
-- **Runtime**: Node.js 20.12+
+- **Runtime**: Node.js 20.19+ (22.12+ recommended)
 - **Language**: TypeScript 5.6
 - **Framework**: Express.js
 - **Database**: SQLite (via better-sqlite3)
@@ -277,10 +281,11 @@ The server provides `list_projects`, `create_project`, `remember`, `recall`, `ge
 - **Testing**: Vitest + Supertest
 - **Container**: Docker + Docker Compose
 
+
+## Safe deployment
+
+HTTP binds to all interfaces and authentication is disabled when `API_KEY` is empty. Restrict access to localhost or a trusted network; for Docker publish `127.0.0.1:3000:3000`. For remote access set a strong key and use TLS via a reverse proxy. The REST key does not protect the local MCP process, which accesses SQLite directly. Never store secrets or personal data in memories. See [architecture and operations](docs/architecture.md).
+
 ## License
 
-Copyright (c) 2026 Adrian Heredia Jimenez. All rights reserved.
-
-This is proprietary software. The code is public so you can see it, but you can't use, copy, modify or distribute it without my written permission. See [LICENSE](LICENSE).
-
-Want to use it or buy a license? Write to adrian.heredia.jimenez@gmail.com.
+Original project code is licensed under [MIT](LICENSE). Third-party dependencies retain their own licenses.
