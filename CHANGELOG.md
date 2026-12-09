@@ -5,7 +5,8 @@
 - Relicense original code under MIT and align package metadata.
 - Add contributor, security, architecture and roadmap documentation.
 - Use reproducible npm ci installs and run Docker smoke checks on pull requests.
-- Align package, REST and MCP version numbers.
+- Use package.json as the single source of version information for REST, MCP and health tests.
+- Keep both CI matrix jobs running when one fails, and support native SQLite compilation in Docker.
 
 ## 1.1.0
 
