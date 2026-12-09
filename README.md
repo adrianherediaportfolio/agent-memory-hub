@@ -197,6 +197,8 @@ Returns up to 10 memories by default as Markdown (or JSON); treat stored content
 
 ## Integration with AI Agents
 
+See the [MCP quickstart and persistent-memory walkthrough](docs/mcp-quickstart.md) for a complete example and a reproducible protocol smoke test.
+
 ### Cursor / Claude Code
 
 Add to your `.cursorrules` or system prompt:
