@@ -1,169 +1,116 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import Database from "better-sqlite3";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Use in-memory database for tests
-let db: Database.Database;
+type StoreModule = typeof import("../store");
+type DatabaseModule = typeof import("../database");
 
-beforeEach(() => {
-  db = new Database(":memory:");
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS projects (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL UNIQUE,
-      description TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+describe("Store", () => {
+  const originalDbPath = process.env.DB_PATH;
+  let testDir: string;
+  let store: StoreModule;
+  let database: DatabaseModule;
 
-    CREATE TABLE IF NOT EXISTS memories (
-      id TEXT PRIMARY KEY,
-      project_id TEXT NOT NULL,
-      category TEXT NOT NULL DEFAULT 'general',
-      title TEXT NOT NULL,
-      content TEXT NOT NULL,
-      tags TEXT DEFAULT '[]',
-      importance INTEGER NOT NULL DEFAULT 5,
-      embedding TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      accessed_at TEXT NOT NULL DEFAULT (datetime('now')),
-      access_count INTEGER NOT NULL DEFAULT 0,
-      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
-    );
-  `);
-});
+  beforeEach(async () => {
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), "agent-memory-hub-store-"));
+    process.env.DB_PATH = path.join(testDir, "store.db");
+    vi.resetModules();
+    [store, database] = await Promise.all([
+      import("../store"),
+      import("../database"),
+    ]);
+  });
 
-describe("Projects", () => {
-  it("should create a project", () => {
-    const result = db
-      .prepare(
-        "INSERT INTO projects (id, name, description) VALUES (?, ?, ?)"
-      )
-      .run("test-id", "My Project", "A test project");
-    expect(result.changes).toBe(1);
+  afterEach(() => {
+    database.closeDatabase();
+    fs.rmSync(testDir, { recursive: true, force: true });
+    if (originalDbPath === undefined) {
+      delete process.env.DB_PATH;
+    } else {
+      process.env.DB_PATH = originalDbPath;
+    }
+  });
 
-    const project = db
-      .prepare("SELECT * FROM projects WHERE id = ?")
-      .get("test-id") as Record<string, unknown>;
+  it("creates, lists, updates, and cascade-deletes projects", () => {
+    const project = store.createProject("My Project", "A test project");
     expect(project.name).toBe("My Project");
     expect(project.description).toBe("A test project");
+
+    expect(() => store.createProject("My Project")).toThrow();
+
+    const updated = store.updateProject(project.id, {
+      description: "Updated",
+    });
+    expect(updated?.description).toBe("Updated");
+    expect(store.listProjects()).toHaveLength(1);
+
+    store.createMemory({
+      project_id: project.id,
+      category: "general",
+      title: "Cascade memory",
+      content: "Should be removed when project is deleted",
+      tags: ["test"],
+      importance: 5,
+    });
+
+    expect(store.deleteProject(project.id)).toBe(true);
+    expect(store.getProject(project.id)).toBeNull();
+    expect(store.listMemories({ project_id: project.id })).toHaveLength(0);
   });
 
-  it("should enforce unique project names", () => {
-    db.prepare(
-      "INSERT INTO projects (id, name) VALUES (?, ?)"
-    ).run("id1", "MyProject");
-    expect(() => {
-      db.prepare(
-        "INSERT INTO projects (id, name) VALUES (?, ?)"
-      ).run("id2", "MyProject");
-    }).toThrow();
-  });
+  it("creates, filters, updates, searches, and deletes memories", () => {
+    const project = store.createProject("Memory Project");
 
-  it("should list projects", () => {
-    db.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run(
-      "id1",
-      "Project1"
-    );
-    db.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run(
-      "id2",
-      "Project2"
-    );
+    const arch = store.createMemory({
+      project_id: project.id,
+      category: "architecture",
+      title: "Use Repository Pattern",
+      content: "Abstract database access behind repository functions.",
+      tags: ["architecture", "sqlite"],
+      importance: 8,
+    });
 
-    const projects = db.prepare("SELECT * FROM projects").all();
-    expect(projects).toHaveLength(2);
-  });
+    const bug = store.createMemory({
+      project_id: project.id,
+      category: "bug",
+      title: "Fix auth token check",
+      content: "Reject empty bearer tokens in auth middleware.",
+      tags: ["auth", "security"],
+      importance: 6,
+    });
 
-  it("should cascade delete memories when project deleted", () => {
-    db.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run(
-      "proj1",
-      "TestProject"
-    );
-    db.prepare(
-      "INSERT INTO memories (id, project_id, title, content) VALUES (?, ?, ?, ?)"
-    ).run("mem1", "proj1", "Test Memory", "Content");
+    const bugs = store.listMemories({
+      project_id: project.id,
+      category: "bug",
+    });
+    expect(bugs).toHaveLength(1);
+    expect(bugs[0].id).toBe(bug.id);
 
-    db.prepare("DELETE FROM projects WHERE id = ?").run("proj1");
+    const updated = store.updateMemory(arch.id, { importance: 10 });
+    expect(updated?.importance).toBe(10);
 
-    const memories = db
-      .prepare("SELECT * FROM memories WHERE project_id = ?")
-      .all("proj1");
-    expect(memories).toHaveLength(0);
-  });
-});
+    const firstRead = store.getMemory(bug.id);
+    const secondRead = store.getMemory(bug.id);
+    expect(firstRead).not.toBeNull();
+    expect(secondRead).not.toBeNull();
+    expect(secondRead!.access_count).toBe(firstRead!.access_count + 1);
 
-describe("Memories", () => {
-  it("should create a memory", () => {
-    db.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run(
-      "proj1",
-      "TestProject"
-    );
-    const result = db
-      .prepare(
-        `INSERT INTO memories (id, project_id, category, title, content, tags, importance)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        "mem1",
-        "proj1",
-        "architecture",
-        "Use Repository Pattern",
-        "We decided to use the repository pattern for data access.",
-        '["architecture", "pattern"]',
-        8
-      );
-    expect(result.changes).toBe(1);
+    const results = store.searchMemories({
+      query: "repository database",
+      project_id: project.id,
+      tags: ["sqlite"],
+      min_importance: 7,
+    });
+    expect(results.length).toBeGreaterThan(0);
+    expect(results[0].memory.id).toBe(arch.id);
 
-    const memory = db
-      .prepare("SELECT * FROM memories WHERE id = ?")
-      .get("mem1") as Record<string, unknown>;
-    expect(memory.title).toBe("Use Repository Pattern");
-    expect(memory.category).toBe("architecture");
-    expect(memory.importance).toBe(8);
-  });
+    expect(store.getStats()).toEqual({
+      project_count: 1,
+      memory_count: 2,
+    });
 
-  it("should filter memories by category", () => {
-    db.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run(
-      "proj1",
-      "TestProject"
-    );
-    db.prepare(
-      "INSERT INTO memories (id, project_id, category, title, content) VALUES (?, ?, ?, ?, ?)"
-    ).run("m1", "proj1", "bug", "Bug 1", "Content");
-    db.prepare(
-      "INSERT INTO memories (id, project_id, category, title, content) VALUES (?, ?, ?, ?, ?)"
-    ).run("m2", "proj1", "architecture", "Arch 1", "Content");
-    db.prepare(
-      "INSERT INTO memories (id, project_id, category, title, content) VALUES (?, ?, ?, ?, ?)"
-    ).run("m3", "proj1", "bug", "Bug 2", "Content");
-
-    const bugs = db
-      .prepare("SELECT * FROM memories WHERE category = ?")
-      .all("bug");
-    expect(bugs).toHaveLength(2);
-  });
-
-  it("should track access count", () => {
-    db.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run(
-      "proj1",
-      "TestProject"
-    );
-    db.prepare(
-      "INSERT INTO memories (id, project_id, title, content, access_count) VALUES (?, ?, ?, ?, 0)"
-    ).run("mem1", "proj1", "Test", "Content");
-
-    db.prepare(
-      "UPDATE memories SET access_count = access_count + 1 WHERE id = ?"
-    ).run("mem1");
-    db.prepare(
-      "UPDATE memories SET access_count = access_count + 1 WHERE id = ?"
-    ).run("mem1");
-
-    const memory = db
-      .prepare("SELECT access_count FROM memories WHERE id = ?")
-      .get("mem1") as { access_count: number };
-    expect(memory.access_count).toBe(2);
+    expect(store.deleteMemory(bug.id)).toBe(true);
+    expect(store.getMemory(bug.id)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { beforeAll, describe, it, expect } from "vitest";
+import { afterAll, beforeAll, describe, it, expect } from "vitest";
 import express from "express";
 import request from "supertest";
 import cors from "cors";
@@ -18,10 +18,23 @@ app.use(cors());
 app.use(express.json());
 
 let projectId: string;
+let closeDb: () => void;
 
 beforeAll(async () => {
-  const { default: router } = await import("../routes");
+  const [{ default: router }, database] = await Promise.all([
+    import("../routes"),
+    import("../database"),
+  ]);
+  closeDb = database.closeDatabase;
   app.use("/api/v1", router);
+});
+
+afterAll(() => {
+  closeDb?.();
+  for (const suffix of ["", "-wal", "-shm"]) {
+    const file = `${testDbPath}${suffix}`;
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+  }
 });
 
 describe("API", () => {

@@ -5,6 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+function getToolText(result: { content: unknown }): string {
+  const blocks = result.content as Array<{ type: string; text?: string }>;
+  return blocks[0]?.text ?? "";
+}
+
 describe("MCP server", () => {
   let testDirectory: string;
   let client: Client;
@@ -60,7 +65,7 @@ describe("MCP server", () => {
       name: "create_project",
       arguments: { name: "MCP test project", description: "Test context" },
     });
-    const project = JSON.parse(projectResult.content[0].text);
+    const project = JSON.parse(getToolText(projectResult));
     const memoryResult = await client.callTool({
       name: "remember",
       arguments: {
@@ -72,13 +77,13 @@ describe("MCP server", () => {
         importance: 8,
       },
     });
-    const memory = JSON.parse(memoryResult.content[0].text);
+    const memory = JSON.parse(getToolText(memoryResult));
 
     const recallResult = await client.callTool({
       name: "recall",
       arguments: { query: "safe migrations", project_id: project.id },
     });
-    const recalled = JSON.parse(recallResult.content[0].text);
+    const recalled = JSON.parse(getToolText(recallResult));
     expect(recalled[0].id).toBe(memory.id);
     expect(recalled[0].score).toBeGreaterThan(0);
 
@@ -86,14 +91,14 @@ describe("MCP server", () => {
       name: "get_context",
       arguments: { project_id: project.id },
     });
-    expect(contextResult.content[0].text).toContain("# Project: MCP test project");
-    expect(contextResult.content[0].text).toContain("Use safe migrations");
+    expect(getToolText(contextResult)).toContain("# Project: MCP test project");
+    expect(getToolText(contextResult)).toContain("Use safe migrations");
 
     const updateResult = await client.callTool({
       name: "update_memory",
       arguments: { memory_id: memory.id, title: "Use safe schema migrations" },
     });
-    expect(JSON.parse(updateResult.content[0].text).title).toBe(
+    expect(JSON.parse(getToolText(updateResult)).title).toBe(
       "Use safe schema migrations"
     );
 
@@ -107,7 +112,7 @@ describe("MCP server", () => {
       name: "recall",
       arguments: { query: "safe migrations", project_id: project.id },
     });
-    expect(JSON.parse(recallAfterForget.content[0].text)).toEqual([]);
+    expect(JSON.parse(getToolText(recallAfterForget))).toEqual([]);
   });
 
   it("returns a tool error for an unknown project", async () => {
@@ -121,7 +126,7 @@ describe("MCP server", () => {
     });
 
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain("Unknown project");
+    expect(getToolText(result)).toContain("Unknown project");
   });
 
   it("returns a tool error for an unknown memory", async () => {
@@ -133,6 +138,6 @@ describe("MCP server", () => {
     });
 
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain("Unknown memory");
+    expect(getToolText(result)).toContain("Unknown memory");
   });
 });
