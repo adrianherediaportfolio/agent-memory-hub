@@ -53,7 +53,4 @@ jobs:
         run: docker build -t agent-memory-hub .
 
       - name: Verify Docker image
-        run: |
-          docker run -d --name test-container -p 127.0.0.1:3000:3000 agent-memory-hub
-          trap 'docker logs test-container; docker rm -f test-container' EXIT
-          curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://localhost:3000/api/v1/health
+        run: bash scripts/docker-smoke.sh test-container
