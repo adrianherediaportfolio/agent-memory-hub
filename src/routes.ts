@@ -40,6 +40,21 @@ const ListQuerySchema = ContextQuerySchema.extend({
   offset: offsetQuery.optional(),
 });
 
+const UuidParamSchema = z.string().uuid();
+
+function parseUuidParam(raw: unknown, res: Response): string | null {
+  const parsed = UuidParamSchema.safeParse(raw);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues });
+    return null;
+  }
+  return parsed.data;
+}
+
+function isUniqueConstraintError(err: unknown): boolean {
+  return err instanceof Error && err.message.includes("UNIQUE constraint");
+}
+
 // ── Health ──
 
 router.get("/health", (_req: Request, res: Response) => {
@@ -93,8 +108,7 @@ router.post("/projects", (req: Request, res: Response) => {
     const project = createProject(parsed.data.name, parsed.data.description);
     res.status(201).json(project);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    if (message.includes("UNIQUE constraint")) {
+    if (isUniqueConstraintError(err)) {
       res.status(409).json({ error: "Project with this name already exists" });
       return;
     }
@@ -108,7 +122,8 @@ router.get("/projects", (_req: Request, res: Response) => {
 });
 
 router.get("/projects/:id", (req: Request, res: Response) => {
-  const id = req.params.id as string;
+  const id = parseUuidParam(req.params.id, res);
+  if (!id) return;
   const project = getProject(id);
   if (!project) {
     res.status(404).json({ error: "Project not found" });
@@ -118,23 +133,34 @@ router.get("/projects/:id", (req: Request, res: Response) => {
 });
 
 router.put("/projects/:id", (req: Request, res: Response) => {
+  const id = parseUuidParam(req.params.id, res);
+  if (!id) return;
+
   const parsed = UpdateProjectSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues });
     return;
   }
 
-  const id = req.params.id as string;
-  const project = updateProject(id, parsed.data);
-  if (!project) {
-    res.status(404).json({ error: "Project not found" });
-    return;
+  try {
+    const project = updateProject(id, parsed.data);
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+    res.json(project);
+  } catch (err: unknown) {
+    if (isUniqueConstraintError(err)) {
+      res.status(409).json({ error: "Project with this name already exists" });
+      return;
+    }
+    res.status(500).json({ error: "Internal server error" });
   }
-  res.json(project);
 });
 
 router.delete("/projects/:id", (req: Request, res: Response) => {
-  const id = req.params.id as string;
+  const id = parseUuidParam(req.params.id, res);
+  if (!id) return;
   const deleted = deleteProject(id);
   if (!deleted) {
     res.status(404).json({ error: "Project not found" });
@@ -173,7 +199,8 @@ router.get("/memories", (req: Request, res: Response) => {
 });
 
 router.get("/memories/:id", (req: Request, res: Response) => {
-  const memId = req.params.id as string;
+  const memId = parseUuidParam(req.params.id, res);
+  if (!memId) return;
   const memory = getMemory(memId);
   if (!memory) {
     res.status(404).json({ error: "Memory not found" });
@@ -183,13 +210,15 @@ router.get("/memories/:id", (req: Request, res: Response) => {
 });
 
 router.put("/memories/:id", (req: Request, res: Response) => {
+  const memId = parseUuidParam(req.params.id, res);
+  if (!memId) return;
+
   const parsed = UpdateMemorySchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues });
     return;
   }
 
-  const memId = req.params.id as string;
   const memory = updateMemory(memId, parsed.data);
   if (!memory) {
     res.status(404).json({ error: "Memory not found" });
@@ -199,7 +228,8 @@ router.put("/memories/:id", (req: Request, res: Response) => {
 });
 
 router.delete("/memories/:id", (req: Request, res: Response) => {
-  const memId = req.params.id as string;
+  const memId = parseUuidParam(req.params.id, res);
+  if (!memId) return;
   const deleted = deleteMemory(memId);
   if (!deleted) {
     res.status(404).json({ error: "Memory not found" });
@@ -231,7 +261,8 @@ router.post("/search", (req: Request, res: Response) => {
 // ── Context (for agents) ──
 
 router.get("/context/:project_id", (req: Request, res: Response) => {
-  const projectId = req.params.project_id as string;
+  const projectId = parseUuidParam(req.params.project_id, res);
+  if (!projectId) return;
   const project = getProject(projectId);
   if (!project) {
     res.status(404).json({ error: "Project not found" });
@@ -251,7 +282,7 @@ router.get("/context/:project_id", (req: Request, res: Response) => {
 
   const contextText = formatProjectContext(project, memories);
 
-  if (req.headers.accept === "application/json") {
+  if (req.accepts(["text/markdown", "application/json"]) === "application/json") {
     res.json({ project, memories, context: contextText });
   } else {
     res.type("text/markdown").send(contextText);
