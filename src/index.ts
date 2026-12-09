@@ -1,4 +1,4 @@
-import express from "express";
+import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import router from "./routes";
 import { closeDatabase } from "./database";
@@ -15,6 +15,15 @@ app.use("/api/v1", router);
 // Root redirect to health
 app.get("/", (_req, res) => {
   res.redirect("/api/v1/health");
+});
+
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof SyntaxError && "body" in err) {
+    res.status(400).json({ error: "Invalid JSON payload" });
+    return;
+  }
+  console.error("Unhandled error:", err);
+  res.status(500).json({ error: "Internal server error" });
 });
 
 const server = app.listen(PORT, "0.0.0.0", () => {
