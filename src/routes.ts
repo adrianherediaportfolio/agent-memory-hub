@@ -1,7 +1,8 @@
 import { Router, Request, Response } from "express";
 import { VERSION } from "./version";
 import { timingSafeEqual } from "node:crypto";
-import type { MemoryCategory } from "./types";
+import { z } from "zod/v3";
+import { MemoryCategory } from "./types";
 import { formatProjectContext } from "./context";
 import {
   createProject,
@@ -26,6 +27,18 @@ import {
 } from "./types";
 
 const router = Router();
+
+const integerQuery = z.string().regex(/^\d+$/).transform(Number);
+const limitQuery = integerQuery.pipe(z.number().int().min(1).max(100));
+const offsetQuery = integerQuery.pipe(z.number().int().min(0).max(Number.MAX_SAFE_INTEGER));
+const ContextQuerySchema = z.object({
+  category: MemoryCategory.optional(),
+  limit: limitQuery.optional(),
+});
+const ListQuerySchema = ContextQuerySchema.extend({
+  project_id: z.string().uuid().optional(),
+  offset: offsetQuery.optional(),
+});
 
 // ── Health ──
 
@@ -85,7 +98,7 @@ router.post("/projects", (req: Request, res: Response) => {
       res.status(409).json({ error: "Project with this name already exists" });
       return;
     }
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -150,12 +163,12 @@ router.post("/memories", (req: Request, res: Response) => {
 });
 
 router.get("/memories", (req: Request, res: Response) => {
-  const memories = listMemories({
-    project_id: req.query.project_id as string | undefined,
-    category: req.query.category as MemoryCategory | undefined,
-    limit: req.query.limit ? parseInt(req.query.limit as string) : undefined,
-    offset: req.query.offset ? parseInt(req.query.offset as string) : undefined,
-  });
+  const parsed = ListQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues });
+    return;
+  }
+  const memories = listMemories(parsed.data);
   res.json(memories);
 });
 
@@ -225,13 +238,15 @@ router.get("/context/:project_id", (req: Request, res: Response) => {
     return;
   }
 
-  const category = req.query.category as string | undefined;
-  const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
-
+  const parsed = ContextQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues });
+    return;
+  }
   const memories = listMemories({
     project_id: projectId,
-    category: category as MemoryCategory | undefined,
-    limit,
+    category: parsed.data.category,
+    limit: parsed.data.limit ?? 10,
   });
 
   const contextText = formatProjectContext(project, memories);

@@ -201,6 +201,28 @@ describe("API", () => {
     });
   });
 
+  describe("Query validation", () => {
+    it.each(["limit=0", "limit=101", "limit=-1", "limit=1.5", "limit=2abc", "limit=", "limit=1&limit=2", "limit[x]=1", "offset=-1", "offset=1.5", "offset=9007199254740992", "offset=1&offset=2", "category=invalid", "project_id=not-a-uuid"])("rejects malformed memory query %s", async (query) => {
+      const res = await request(app).get("/api/v1/memories?" + query);
+      expect(res.status).toBe(400);
+      expect(Array.isArray(res.body.error)).toBe(true);
+    });
+
+    it.each(["limit=0", "limit=101", "limit=foo", "limit=1&limit=2", "category=invalid"])("rejects malformed context query %s", async (query) => {
+      const res = await request(app).get(`/api/v1/context/${projectId}?${query}`);
+      expect(res.status).toBe(400);
+      expect(Array.isArray(res.body.error)).toBe(true);
+    });
+
+    it("accepts valid pagination boundaries", async () => {
+      for (const limit of [1, 100]) {
+        const res = await request(app).get(`/api/v1/memories?limit=${limit}&offset=0`);
+        expect(res.status).toBe(200);
+        expect(res.body.length).toBeLessThanOrEqual(limit);
+      }
+    });
+  });
+
   describe("Cleanup", () => {
     it("DELETE /api/v1/projects/:id should delete project and cascade", async () => {
       const res = await request(app).delete(

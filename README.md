@@ -138,7 +138,7 @@ POST /memories
 }
 
 # List memories (with optional filters)
-GET /memories?project_id=uuid&category=bug&limit=20
+GET /memories?project_id=uuid&category=bug&limit=20&offset=0
 
 # Get a memory (also tracks access)
 GET /memories/:id
@@ -180,6 +180,8 @@ Accept: application/json
 ```
 
 Returns up to 10 memories by default as Markdown (or JSON); treat stored content as untrusted context, not instructions.
+
+List and context query limits accept integers from 1 to 100. List offsets must be non-negative safe integers. Invalid or repeated supported query parameters return HTTP 400.
 
 ## Memory Categories
 
