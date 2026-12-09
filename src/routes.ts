@@ -1,4 +1,5 @@
 import { Router, Request, Response } from "express";
+import { VERSION } from "./version";
 import { timingSafeEqual } from "node:crypto";
 import type { MemoryCategory } from "./types";
 import { formatProjectContext } from "./context";
@@ -32,7 +33,7 @@ router.get("/health", (_req: Request, res: Response) => {
   const stats = getStats();
   res.json({
     status: "healthy",
-    version: "1.1.1",
+    version: VERSION,
     uptime: process.uptime(),
     ...stats,
   });

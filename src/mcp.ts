@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { VERSION } from "./version";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod/v3";
 import { formatProjectContext } from "./context";
@@ -39,7 +40,7 @@ function errorResult(message: string) {
 export function createMcpServer(): McpServer {
   const server = new McpServer({
     name: "agent-memory-hub",
-    version: "1.1.1",
+    version: VERSION,
   });
 
   server.registerTool(

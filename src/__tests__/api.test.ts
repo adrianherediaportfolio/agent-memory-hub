@@ -2,6 +2,7 @@ import { beforeAll, describe, it, expect } from "vitest";
 import express from "express";
 import request from "supertest";
 import cors from "cors";
+import { version } from "../../package.json";
 
 // Set up temp file DB for API tests
 import path from "path";
@@ -29,7 +30,7 @@ describe("API", () => {
       const res = await request(app).get("/api/v1/health");
       expect(res.status).toBe(200);
       expect(res.body.status).toBe("healthy");
-      expect(res.body.version).toBe("1.1.0");
+      expect(res.body.version).toBe(version);
       expect(res.body).toHaveProperty("uptime");
       expect(res.body).toHaveProperty("memory_count");
       expect(res.body).toHaveProperty("project_count");
