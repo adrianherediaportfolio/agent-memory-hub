@@ -191,6 +191,8 @@ Accept: application/json
 
 ## MCP (Model Context Protocol)
 
+Consulta la [guía de inicio rápido de MCP (en inglés)](docs/mcp-quickstart.md) para un ejemplo completo y una prueba reproducible del protocolo.
+
 Compila el proyecto antes de conectar un cliente MCP:
 
 ```bash
