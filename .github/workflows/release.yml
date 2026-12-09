@@ -24,10 +24,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: docker build -t agent-memory-hub .
-      - run: |
-          docker run -d --name release-smoke -p 127.0.0.1:3000:3000 agent-memory-hub
-          trap 'docker logs release-smoke; docker rm -f release-smoke' EXIT
-          curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://localhost:3000/api/v1/health
+      - run: bash scripts/docker-smoke.sh release-smoke
 
   publish:
     needs: verify
