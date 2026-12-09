@@ -1,11 +1,15 @@
 # Agent Memory Hub
 
+[English](README.md) · [Contribuir](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Seguridad](SECURITY.md) · [Cambios](CHANGELOG.md)
+
+[![CI](https://github.com/adrianherediaportfolio/agent-memory-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/adrianherediaportfolio/agent-memory-hub/actions/workflows/ci.yml)
+
 > Sistema self-hosted de memoria persistente para agentes de IA de desarrollo. Los agentes recuerdan el contexto entre sesiones: decisiones de arquitectura, patrones del proyecto, bugs resueltos.
 
-![Node.js](https://img.shields.io/badge/Node.js-20.12%2B-green)
+![Node.js](https://img.shields.io/badge/Node.js-20.19%2B-green)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue)
-![Licencia](https://img.shields.io/badge/Licencia-Propietaria-red)
-![Version](https://img.shields.io/badge/Version-1.1.0-orange)
+[![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Version](https://img.shields.io/badge/Version-1.1.1-orange)
 
 ## Descripcion General
 
@@ -32,9 +36,9 @@ Agent Memory Hub proporciona **memoria persistente** para agentes de IA mediante
 ## Ejemplo
 
 
-### Ejemplo de Busqueda (curl)
+### Ejemplo de solicitud y respuesta
 
-```json
+```text
 POST /api/v1/search
 {
   "query": "auth middleware bug",
@@ -69,7 +73,7 @@ La API estara corriendo en `http://localhost:3000`.
 
 ```bash
 # Instalar dependencias
-npm install
+npm ci
 
 # Compilar
 npm run build
@@ -248,7 +252,7 @@ El servidor ofrece `list_projects`, `create_project`, `remember`, `recall`, `get
 
 ## Stack Tecnologico
 
-- **Runtime**: Node.js 20.12+
+- **Runtime**: Node.js 20.19+ (22.12+ recommended)
 - **Lenguaje**: TypeScript 5.6
 - **Framework**: Express.js
 - **Base de datos**: SQLite (via better-sqlite3)
@@ -257,10 +261,11 @@ El servidor ofrece `list_projects`, `create_project`, `remember`, `recall`, `get
 - **Testing**: Vitest + Supertest
 - **Contenedor**: Docker + Docker Compose
 
+
+## Uso seguro
+
+El servidor HTTP escucha en todas las interfaces y no exige clave si `API_KEY` está vacío. Limita el acceso a localhost o una red de confianza; con Docker publica `127.0.0.1:3000:3000`. Para acceso remoto configura una clave fuerte y HTTPS mediante un proxy. La clave REST no protege el proceso MCP local, que accede directamente a SQLite. No almacenes secretos ni datos personales en memorias. Consulta [arquitectura y operación](docs/architecture.md).
+
 ## Licencia
 
-Copyright (c) 2026 Adrian Heredia Jimenez. Todos los derechos reservados.
-
-Software propietario. El código es público para que puedas verlo, pero no puedes usarlo, copiarlo, modificarlo ni distribuirlo sin mi permiso por escrito. Consulta [LICENSE](LICENSE).
-
-¿Quieres usarlo o comprar una licencia? Escríbeme a adrian.heredia.jimenez@gmail.com.
+Código original bajo [MIT](LICENSE). Las dependencias conservan sus propias licencias.

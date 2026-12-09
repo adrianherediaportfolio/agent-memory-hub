@@ -39,7 +39,7 @@ function errorResult(message: string) {
 export function createMcpServer(): McpServer {
   const server = new McpServer({
     name: "agent-memory-hub",
-    version: "1.1.0",
+    version: "1.1.1",
   });
 
   server.registerTool(

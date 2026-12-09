@@ -1,6 +1,6 @@
 {
   "name": "agent-memory-hub",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Self-hosted persistent memory system for AI coding agents. Agents remember context across sessions.",
   "main": "dist/index.js",
   "bin": {
@@ -30,7 +30,7 @@
     "coding-agents"
   ],
   "author": "Adrian Heredia",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
     "better-sqlite3": "^11.7.0",
@@ -56,6 +56,14 @@
     "vitest": "^5.0.4"
   },
   "engines": {
-    "node": ">=20.12.0"
-  }
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adrianherediaportfolio/agent-memory-hub.git"
+  },
+  "bugs": {
+    "url": "https://github.com/adrianherediaportfolio/agent-memory-hub/issues"
+  },
+  "homepage": "https://github.com/adrianherediaportfolio/agent-memory-hub#readme"
 }

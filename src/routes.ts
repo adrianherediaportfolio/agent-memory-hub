@@ -32,7 +32,7 @@ router.get("/health", (_req: Request, res: Response) => {
   const stats = getStats();
   res.json({
     status: "healthy",
-    version: "1.1.0",
+    version: "1.1.1",
     uptime: process.uptime(),
     ...stats,
   });
