@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import Database from "better-sqlite3";
+import { getDatabase, closeDatabase } from "../database";
 
 // Use in-memory database for tests
 let db: Database.Database;
@@ -165,5 +166,63 @@ describe("Memories", () => {
       .prepare("SELECT access_count FROM memories WHERE id = ?")
       .get("mem1") as { access_count: number };
     expect(memory.access_count).toBe(2);
+  });
+});
+
+describe("Database lifecycle", () => {
+  it("should create fresh in-memory database on reopen after close", () => {
+    const originalDbPath = process.env.DB_PATH;
+    process.env.DB_PATH = ":memory:";
+    let firstHandle: Database.Database;
+    try {
+      firstHandle = getDatabase();
+      firstHandle.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run("proj1", "TestProject");
+      closeDatabase();
+      expect(firstHandle.open).toBe(false);
+
+      const secondHandle = getDatabase();
+      expect(secondHandle).not.toBe(firstHandle);
+      expect(secondHandle.open).toBe(true);
+
+      const count = secondHandle.prepare("SELECT COUNT(*) as count FROM projects").get() as { count: number };
+      expect(count.count).toBe(0);
+
+      secondHandle.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run("proj2", "NewProject");
+      const project = secondHandle.prepare("SELECT * FROM projects WHERE id = ?").get("proj2") as Record<string, unknown>;
+      expect(project.name).toBe("NewProject");
+    } finally {
+      closeDatabase();
+      if (originalDbPath === undefined) {
+        delete process.env.DB_PATH;
+      } else {
+        process.env.DB_PATH = originalDbPath;
+      }
+    }
+  });
+
+  it("should return same handle on repeated getDatabase and allow multiple closes", () => {
+    const originalDbPath = process.env.DB_PATH;
+    process.env.DB_PATH = ":memory:";
+    try {
+      const handle1 = getDatabase();
+      const handle2 = getDatabase();
+      expect(handle2).toBe(handle1);
+
+      closeDatabase();
+      closeDatabase(); // second close should not throw
+
+      const handle3 = getDatabase();
+      expect(handle3.open).toBe(true);
+      handle3.prepare("INSERT INTO projects (id, name) VALUES (?, ?)").run("proj3", "Project3");
+      const project = handle3.prepare("SELECT * FROM projects WHERE id = ?").get("proj3") as Record<string, unknown>;
+      expect(project.name).toBe("Project3");
+    } finally {
+      closeDatabase();
+      if (originalDbPath === undefined) {
+        delete process.env.DB_PATH;
+      } else {
+        process.env.DB_PATH = originalDbPath;
+      }
+    }
   });
 });
